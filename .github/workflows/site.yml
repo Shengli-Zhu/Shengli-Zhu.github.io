@@ -4,7 +4,7 @@ on:
   push:
     branches: [master]
   schedule:
-    - cron: "20 */3 * * *"
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -56,6 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Keep the schedule enabled without committing
+        continue-on-error: true
         run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/site.yml/enable"
         env:
           GH_TOKEN: ${{ github.token }}
