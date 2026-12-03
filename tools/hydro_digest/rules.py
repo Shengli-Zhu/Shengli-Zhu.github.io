@@ -1,6 +1,6 @@
 import re
 
-CORE = {'Water Resources Research', 'Hydrology and Earth System Sciences', 'Journal of Hydrometeorology'}
+CORE = {'Water Resources Research', 'Hydrology and Earth System Sciences'}
 DATA_JOURNALS = {'Scientific Data', 'Earth System Science Data'}
 
 HYDRO_TERMS = [r'hydrolog', r'streamflow', r'runoff', r'\briver', r'catchment', r'\bbasin',

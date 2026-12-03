@@ -18,15 +18,6 @@
   "short": "HESS"
  },
  {
-  "name": "Journal of Hydrometeorology",
-  "group": "core",
-  "issns": [
-   "1525-7541",
-   "1525-755X"
-  ],
-  "short": "J. Hydrometeorol."
- },
- {
   "name": "Nature",
   "group": "broad",
   "issns": [
