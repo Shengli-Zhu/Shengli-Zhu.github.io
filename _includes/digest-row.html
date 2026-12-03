@@ -7,7 +7,7 @@
   {%- endif %}
   <div class="row-body">
     <p class="row-title"><a href="{{ p.url }}" target="_blank" rel="noopener">{{ p.title }}</a></p>
-    <p class="row-meta">{{ p.authors | join: ", " }}{% if p.more_authors %} et al.{% endif %} · <em>{{ p.journal }}</em></p>
+    <p class="row-meta">{{ p.authors | join: ", " }}{% if p.more_authors %} et al.{% endif %} · <em>{{ p.journal }}</em>{% if p.preprint %} <span class="preprint-tag">preprint</span>{% endif %}</p>
     {%- if include.snippet and p.snippet != "" %}
     <p class="row-note">{{ p.snippet }}</p>
     {%- if p.abstract and p.abstract != "" %}

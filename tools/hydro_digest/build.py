@@ -49,14 +49,14 @@ def snippet(abstract, limit=SNIPPET_CHARS):
 
 def pub_date(item):
     # Some publishers give only the issue month; the DOI registration date stands in for the day.
-    for key in ('published-online', 'published', 'issued', 'created'):
+    for key in ('published-online', 'published', 'issued', 'posted', 'created'):
         parts = (item.get(key) or {}).get('date-parts') or [[]]
         if parts[0] and len(parts[0]) == 3:
             return date(*parts[0])
     return None
 
 
-def record(item, journal, today, days):
+def record(item, journal, today, days, preprint=False):
     d = pub_date(item)
     if d is None or d > today or d < today - timedelta(days=days):
         return None
@@ -73,7 +73,8 @@ def record(item, journal, today, days):
     return {'doi': item['DOI'], 'url': f"https://doi.org/{item['DOI']}", 'title': title,
             'authors': people[:MAX_AUTHORS], 'more_authors': len(people) > MAX_AUTHORS,
             'journal': journal, 'date': d.isoformat(), 'topics': topics, 'snippet': short,
-            'abstract': full if len(full) > len(short) else ''}
+            'abstract': full if len(full) > len(short) else '',
+            'preprint': bool(preprint)}
 
 
 def crossref_fetch(issns, start, end):
@@ -98,18 +99,60 @@ def crossref_fetch(issns, start, end):
     return items
 
 
+def crossref_fetch_posted(prefix, start, end):
+    items, cursor = [], '*'
+    while cursor:
+        q = urllib.parse.urlencode({
+            'filter': f'from-posted-date:{start},until-posted-date:{end},type:posted-content',
+            'select': 'DOI,title,abstract,author,posted,published',
+            'rows': 1000, 'cursor': cursor})
+        req = urllib.request.Request(f'https://api.crossref.org/prefixes/{prefix}/works?{q}',
+                                     headers={'User-Agent': USER_AGENT})
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(req, timeout=60) as r:
+                    msg = json.load(r)['message']
+                break
+            except Exception:
+                if attempt == 3:
+                    raise
+                time.sleep(3 * (attempt + 1))
+        items += msg['items']
+        cursor = msg.get('next-cursor') if msg['items'] else None
+    return items
+
+
+def doi_slug(doi):
+    return re.sub(r'-?\d.*$', '', (doi or '').split('/')[-1])
+
+
 def collect(journals, today, days, fetch=crossref_fetch):
     start = today - timedelta(days=days)
     papers, seen, failed = [], set(), []
+    pre = [j for j in journals if j.get('kind') == 'preprint']
+    posted = {}
+    for prefix in {j['doi_prefix'] for j in pre}:
+        try:
+            posted[prefix] = crossref_fetch_posted(prefix, start, today)
+        except Exception as e:
+            print(f'preprint fetch failed for {prefix}: {e}', file=sys.stderr)
+            posted[prefix] = None
     for j in journals:
         try:
-            items = fetch(j['issns'], start, today)
+            if j.get('kind') == 'preprint':
+                pool = posted.get(j['doi_prefix'])
+                if pool is None:
+                    raise FetchError('preprint fetch failed')
+                items = [x for x in pool
+                         if doi_slug(x['DOI']) == j['doi_slug'] and not x['DOI'].endswith('-supplement')]
+            else:
+                items = fetch(j['issns'], start, today)
         except Exception as e:
             failed.append(j['name'])
             print(f"fetch failed for {j['name']}: {e}", file=sys.stderr)
             continue
         for it in items:
-            rec = record(it, j['name'], today, days)
+            rec = record(it, j['name'], today, days, preprint=j.get('kind') == 'preprint')
             if rec and rec['doi'] not in seen:
                 seen.add(rec['doi'])
                 rec['journal_short'] = j.get('short', j['name'])

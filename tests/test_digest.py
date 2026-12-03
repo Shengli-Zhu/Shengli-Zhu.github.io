@@ -164,3 +164,37 @@ def test_fallback_when_crossref_fails(tmp_path):
 
     payload = build.run(journals, TODAY, 30, fetch=broken_fetch, fetch_live=no_live, snapshot=tmp_path / 'missing.json')
     assert payload['source'] == 'empty' and payload['papers'] == []
+
+def test_posted_date_used_for_preprints():
+    it = {'DOI': '10.5194/egusphere-2026-1', 'title': ['Streamflow response to rainfall extremes'],
+          'author': [{'given': 'A', 'family': 'B'}], 'posted': {'date-parts': [[2026, 10, 15]]}}
+    rec = build.record(it, 'EGUsphere', TODAY, 30, preprint=True)
+    assert rec is not None and rec['date'] == '2026-10-15' and rec['preprint'] is True
+
+
+def test_published_items_are_not_flagged_preprint():
+    rec = build.record(item('Streamflow response to rainfall extremes'), 'Water Resources Research', TODAY, 30)
+    assert rec['preprint'] is False
+
+
+def test_doi_slug_splits_copernicus_preprints():
+    assert build.doi_slug('10.5194/egusphere-2026-5223') == 'egusphere'
+    assert build.doi_slug('10.5194/essd-2026-664') == 'essd'
+    assert build.doi_slug('10.5194/hess-29-1-2026') == 'hess'
+
+
+def test_collect_filters_preprints_by_slug_and_drops_supplements(monkeypatch):
+    pool = [
+        {'DOI': '10.5194/egusphere-2026-1', 'title': ['Streamflow response to rainfall extremes'],
+         'author': [], 'posted': {'date-parts': [[2026, 10, 15]]}},
+        {'DOI': '10.5194/essd-2026-2', 'title': ['Streamflow response to rainfall extremes'],
+         'author': [], 'posted': {'date-parts': [[2026, 10, 15]]}},
+        {'DOI': '10.5194/egusphere-2026-3-supplement', 'title': ['Streamflow response to rainfall extremes'],
+         'author': [], 'posted': {'date-parts': [[2026, 10, 15]]}},
+    ]
+    monkeypatch.setattr(build, 'crossref_fetch_posted', lambda prefix, start, end: pool)
+    journals = [{'name': 'EGUsphere', 'kind': 'preprint', 'doi_prefix': '10.5194',
+                 'doi_slug': 'egusphere', 'short': 'EGUsphere'}]
+    papers = build.collect(journals, TODAY, 30, fetch=lambda *a: [])
+    assert [p['doi'] for p in papers] == ['10.5194/egusphere-2026-1']
+    assert papers[0]['preprint'] is True
